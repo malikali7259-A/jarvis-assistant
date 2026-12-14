@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1422">
+  <title>JARVIS Assistant</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header><div class="orb">J</div><div><h1>J.A.R.V.I.S</h1><p>PERSONAL AI ASSISTANT</p></div></header>
+    <section class="panel">
+      <div class="status" id="status">Ready when you are</div>
+      <div class="pulse" id="pulse"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="reply" id="reply">Hello. I'm JARVIS. Tap the microphone and speak.</p>
+      <button id="mic" class="mic" aria-label="Start listening">🎙</button>
+      <p class="hint" id="hint">Tap to speak. Microphone permission is required.</p>
+    </section>
+    <section class="settings">
+      <label for="voice">Assistant voice</label>
+      <select id="voice"><option value="male">Male-style voice</option><option value="female">Female-style voice</option></select>
+      <label class="toggle"><input type="checkbox" id="auto" checked> Start listening when app opens</label>
+      <p class="small">Voice options depend on voices installed on your device.</p>
+    </section>
+    <footer>JARVIS Starter • Mobile + Desktop web app</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
