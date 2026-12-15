@@ -6,84 +6,115 @@ const pulse = document.getElementById('pulse');
 const voiceSelect = document.getElementById('voice');
 const auto = document.getElementById('auto');
 
+const AI_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyENkKKnTfgN0gFjljIhI98r353XSQeONFPjhL5NGiIjTTI4_B9wtw1-TLzLT0NzUZl/exec';
+
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
 let recognition = null;
 let listening = false;
 
 function say(text) {
   if (!('speechSynthesis' in window)) return;
+
   speechSynthesis.cancel();
+
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = speechSynthesis.getVoices();
   const wanted = voiceSelect.value;
-  const candidates = voices.filter(v => wanted === 'female'
-    ? /female|zira|samantha|victoria|karen|susan/i.test(v.name)
-    : /male|david|mark|daniel|alex|james/i.test(v.name));
+
+  const candidates = voices.filter(v =>
+    wanted === 'female'
+      ? /female|zira|samantha|victoria|karen|susan/i.test(v.name)
+      : /male|david|mark|daniel|alex|james/i.test(v.name)
+  );
+
   if (candidates.length) utterance.voice = candidates[0];
+
   utterance.rate = 0.96;
   utterance.pitch = wanted === 'female' ? 1.08 : 0.82;
+
   speechSynthesis.speak(utterance);
 }
 
-function respond(text) {
-  const command = text.toLowerCase().trim();
+function askJarvis(message) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'jarvisCallback_' + Date.now();
 
-  if (/hello|hi jarvis|hey jarvis|salam|assalam|السلام|سلام/i.test(command))
-    return 'Wa Alaikum Assalam! Main JARVIS hoon. Aapki madad ke liye tayyar hoon.';
+    const script = document.createElement('script');
+    let finished = false;
 
-  if (/who are you|tum kon|aap kon|kaun ho|آپ کون/i.test(command))
-    return 'Main JARVIS, aapka personal assistant hoon.';
+    const cleanup = () => {
+      delete window[callbackName];
+      script.remove();
+    };
 
-  if (/how are you|kaise ho|kesay ho|kaisay ho/i.test(command))
-    return 'Main bilkul theek hoon. Aap sunayein, kya madad karoon?';
+    const timeout = setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      reject(new Error('AI response timeout'));
+    }, 30000);
 
-  if (/your name|naam kya|tumhara naam|aap ka naam/i.test(command))
-    return 'Mera naam JARVIS hai.';
+    window[callbackName] = (data) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      cleanup();
 
-  if (/time|waqt|kitne baj/i.test(command))
-    return 'Abhi waqt hai ' + new Date().toLocaleTimeString('en-PK', {
-      hour: 'numeric', minute: '2-digit'
-    });
+      if (data && data.reply) {
+        resolve(data.reply);
+      } else {
+        reject(new Error(data?.error || 'AI response unavailable'));
+      }
+    };
 
-  if (/date|today|aaj ki tareekh|aaj kya date/i.test(command))
-    return 'Aaj ' + new Date().toLocaleDateString('en-PK', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-    }) + ' hai.';
+    script.onerror = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      cleanup();
+      reject(new Error('Backend connection failed'));
+    };
 
-  if (/help|madad|commands|kya kar sakte/i.test(command))
-    return 'Aap mujh se salam, time, date, mera naam aur haal chaal pooch sakte hain.';
+    script.src = AI_BACKEND_URL +
+      '?message=' + encodeURIComponent(message) +
+      '&callback=' + callbackName;
 
-  if (/thank you|thanks|shukriya/i.test(command))
-    return 'Khushi hui. Main madad ke liye tayyar hoon.';
-
-  if (/bye|goodbye|allah hafiz/i.test(command))
-    return 'Allah Hafiz. Apna khayal rakhiye.';
-
-  if (/open youtube|youtube kholo/i.test(command)) {
-    window.open('https://www.youtube.com', '_blank');
-    return 'YouTube khol raha hoon.';
-  }
-
-  if (/open google|google kholo/i.test(command)) {
-    window.open('https://www.google.com', '_blank');
-    return 'Google khol raha hoon.';
-  }
-
-  if (/search/i.test(command)) {
-    const query = command.replace('search', '').trim();
-    if (query) {
-      window.open('https://www.google.com/search?q=' + encodeURIComponent(query), '_blank');
-      return 'Google par search kar raha hoon: ' + query;
-    }
-  }
-
-  return 'Aap ne kaha: ' + text + '. Ye command abhi meri basic list mein nahi hai.';
+    document.body.appendChild(script);
+  });
 }
 
-function startListening() {
+async function respond(text) {
+  const command = text.toLowerCase().trim();
+
+  if (command.includes('hello') ||
+      command.includes('hi jarvis') ||
+      command.includes('salam') ||
+      command.includes('assalam')) {
+    return 'Hello! Main online hoon. Bataiye, main aapki kya madad kar sakta hoon?';
+  }
+
+  if (command.includes('who are you')) {
+    return 'I am JARVIS, your personal AI assistant.';
+  }
+
+  if (command.includes('time')) {
+    return 'Aapke device par abhi ' +
+      new Date().toLocaleTimeString() + ' baj rahe hain.';
+  }
+
+  if (command.includes('date')) {
+    return 'Aaj ki date ' +
+      new Date().toLocaleDateString() + ' hai.';
+  }
+
+  return await askJarvis(text);
+}
+
+async function startListening() {
   if (!SpeechRecognition) {
     statusEl.textContent = 'Speech recognition not supported';
-    reply.textContent = 'Chrome browser mein try karein.';
+    reply.textContent = 'Please use Chrome or a supported browser.';
     return;
   }
 
@@ -93,7 +124,7 @@ function startListening() {
   }
 
   recognition = new SpeechRecognition();
-  recognition.lang = 'en-US';
+  recognition.lang = 'ur-PK';
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
@@ -101,23 +132,27 @@ function startListening() {
     listening = true;
     mic.classList.add('listening');
     pulse.classList.add('active');
-    statusEl.textContent = 'Sun raha hoon...';
+    statusEl.textContent = 'Listening…';
   };
 
-  recognition.onresult = (event) => {
+  recognition.onresult = async (event) => {
     const spoken = event.results[0][0].transcript;
-    reply.textContent = 'Aap: ' + spoken;
-    const answer = respond(spoken);
-    setTimeout(() => {
+
+    reply.textContent = 'You: ' + spoken;
+    statusEl.textContent = 'JARVIS is thinking…';
+
+    try {
+      const answer = await respond(spoken);
       reply.textContent = answer;
       say(answer);
-    }, 350);
+    } catch (error) {
+      reply.textContent = 'JARVIS connection error: ' + error.message;
+      statusEl.textContent = 'Connection problem';
+    }
   };
 
   recognition.onerror = (event) => {
     statusEl.textContent = 'Microphone: ' + event.error;
-    if (event.error === 'not-allowed')
-      reply.textContent = 'Microphone permission allow karein.';
   };
 
   recognition.onend = () => {
@@ -127,18 +162,14 @@ function startListening() {
     statusEl.textContent = 'Ready when you are';
   };
 
-  try {
-    recognition.start();
-  } catch (error) {
-    statusEl.textContent = 'Mic button dobara dabayein.';
-  }
+  recognition.start();
 }
 
 mic.addEventListener('click', startListening);
 
 window.addEventListener('load', () => {
   if (auto.checked) {
-    statusEl.textContent = 'Mic start karne ke liye button dabayein.';
+    statusEl.textContent = 'Tap the microphone to start';
   }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
